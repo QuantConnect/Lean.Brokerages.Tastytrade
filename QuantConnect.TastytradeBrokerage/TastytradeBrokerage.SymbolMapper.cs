@@ -181,7 +181,7 @@ public class TastytradeBrokerageSymbolMapper
         {
             case SecurityType.Equity:
             case SecurityType.Index:
-                brokerageSymbol = ToBrokerageTickerFormat(symbol.Value);
+                brokerageSymbol = ToBrokerageTickerFormat(SecurityIdentifier.Ticker(symbol, DateTime.UtcNow));
                 brokerageStreamMarketDataSymbol = brokerageSymbol;
                 break;
             case SecurityType.Option:
@@ -216,7 +216,12 @@ public class TastytradeBrokerageSymbolMapper
     /// <returns>A tuple with the brokerage symbol and the streaming market data symbol.</returns>
     private static (string brokerageSymbol, string brokerageStreamMarketDataSymbol) GenerateOptionBrokerageSymbols(Symbol symbol)
     {
-        var underlying = ToOptionBrokerageTickerFormat(symbol.Canonical.Value.Replace("?", string.Empty));
+        // An index option can trade under a root of its own (SPXW on SPX); an equity option trades under the underlying's current ticker,
+        // which the symbol's value may not carry yet after a ticker change.
+        var root = symbol.SecurityType == SecurityType.IndexOption
+            ? symbol.Canonical.Value.Replace("?", string.Empty)
+            : SecurityIdentifier.Ticker(symbol.Underlying, DateTime.UtcNow);
+        var underlying = ToOptionBrokerageTickerFormat(root);
         var expiryDate = symbol.ID.Date.ToStringInvariant(DateFormat.SixCharacter);
         var optionRight = symbol.ID.OptionRight.ToString()[0];
 

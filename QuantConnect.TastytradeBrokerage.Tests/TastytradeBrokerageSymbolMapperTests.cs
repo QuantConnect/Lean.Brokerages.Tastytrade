@@ -204,6 +204,34 @@ public class TastytradeBrokerageSymbolMapperTests
         }
     }
 
+    private static IEnumerable<TestCaseData> StaleTickerTestCases
+    {
+        get
+        {
+            TestGlobals.Initialize();
+            // GOOGL first listed as GOOG, and GOOG (Class C) as GOOCV: the symbols below keep those first tickers as their value.
+            var googl = Symbol.Create("GOOGL", SecurityType.Equity, Market.USA);
+            var staleGoogl = new Symbol(googl.ID, "GOOG");
+            yield return new TestCaseData(Symbol.CreateOption(staleGoogl, Market.USA, OptionStyle.American, OptionRight.Call, 290m, new DateTime(2027, 03, 19)),
+                "GOOGL 270319C00290000", ".GOOGL270319C290").SetName("StaleGooglOption");
+
+            var goog = Symbol.Create("GOOG", SecurityType.Equity, Market.USA);
+            var staleGoog = new Symbol(goog.ID, "GOOCV");
+            yield return new TestCaseData(staleGoog, "GOOG", "GOOG").SetName("StaleGoogEquity");
+            yield return new TestCaseData(Symbol.CreateOption(staleGoog, Market.USA, OptionStyle.American, OptionRight.Put, 285m, new DateTime(2027, 03, 19)),
+                "GOOG  270319P00285000", ".GOOG270319P285").SetName("StaleGoogOption");
+        }
+    }
+
+    [Test, TestCaseSource(nameof(StaleTickerTestCases))]
+    public void ReturnsCurrentTickerBrokerageSymbolForStaleSymbolValue(Symbol symbol, string expectedBrokerageSymbol, string expectedBrokerageStreamSymbol)
+    {
+        var (brokerageSymbol, brokerageStreamMarketDataSymbol) = _symbolMapper.GetBrokerageSymbols(symbol);
+
+        Assert.AreEqual(expectedBrokerageSymbol, brokerageSymbol);
+        Assert.AreEqual(expectedBrokerageStreamSymbol, brokerageStreamMarketDataSymbol);
+    }
+
     [Test]
     public void MapsGoldFutureOptionToBrokerageSymbolsAndBack()
     {
