@@ -14,6 +14,9 @@
 */
 
 using System;
+using QuantConnect.Data;
+using System.Threading.Tasks;
+using QuantConnect.Data.Market;
 using NUnit.Framework;
 using QuantConnect.Tests;
 using QuantConnect.Securities;
@@ -273,6 +276,23 @@ public class TastytradeBrokerageSymbolMapperTests
         Assert.AreEqual(("AAPL  270319P00195000", ".AAPL270319P195"), standardSymbols);
         Assert.AreEqual(adjusted, _symbolMapper.GetLeanSymbol(adjustedSymbols.brokerageStreamMarketDataSymbol, SecurityType.Option));
         Assert.AreEqual(standard, _symbolMapper.GetLeanSymbol(standardSymbols.brokerageStreamMarketDataSymbol, SecurityType.Option));
+    }
+
+    [Test]
+    public void FailedHistorySymbolMappingDoesNotBlockLaterRequests()
+    {
+        // No streamer exchange is mapped for ICE, so the symbol lookup throws before any candle feed request is sent
+        var cotton = Symbol.CreateFuture(Futures.Softs.Cotton2, Market.ICE, new DateTime(2030, 03, 08));
+        var exchangeHours = MarketHoursDatabase.FromDataFolder().GetExchangeHours(cotton.ID.Market, cotton, cotton.SecurityType);
+        var request = new HistoryRequest(DateTime.UtcNow.AddDays(-2), DateTime.UtcNow, typeof(TradeBar), cotton, Resolution.Daily, exchangeHours,
+            exchangeHours.TimeZone, Resolution.Daily, false, false, DataNormalizationMode.Raw, TickType.Trade);
+
+        for (var i = 0; i < 2; i++)
+        {
+            var history = Task.Run(() => _symbolMapperStub.GetHistory(request));
+            Assert.AreEqual(0, Task.WaitAny([history], TimeSpan.FromSeconds(10)), $"History request {i + 1} is still waiting on an earlier failed request.");
+            Assert.IsInstanceOf<KeyNotFoundException>(history.Exception?.InnerException);
+        }
     }
 
     [Test]
