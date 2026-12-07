@@ -282,7 +282,7 @@ public class TastytradeBrokerageSymbolMapperTests
     public void FailedHistorySymbolMappingDoesNotBlockLaterRequests()
     {
         // No streamer exchange is mapped for ICE, so the symbol lookup throws before any candle feed request is sent
-        var cotton = Symbol.CreateFuture(Futures.Softs.Cotton2, Market.ICE, new DateTime(2030, 03, 08));
+        var cotton = Symbol.CreateFuture(Futures.Softs.Cotton2, Market.ICE, DateTime.UtcNow.Date.AddYears(1));
         var exchangeHours = MarketHoursDatabase.FromDataFolder().GetExchangeHours(cotton.ID.Market, cotton, cotton.SecurityType);
         var request = new HistoryRequest(DateTime.UtcNow.AddDays(-2), DateTime.UtcNow, typeof(TradeBar), cotton, Resolution.Daily, exchangeHours,
             exchangeHours.TimeZone, Resolution.Daily, false, false, DataNormalizationMode.Raw, TickType.Trade);
