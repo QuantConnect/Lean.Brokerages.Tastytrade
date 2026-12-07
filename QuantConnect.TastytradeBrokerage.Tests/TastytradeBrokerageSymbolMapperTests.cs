@@ -232,6 +232,49 @@ public class TastytradeBrokerageSymbolMapperTests
         Assert.AreEqual(expectedBrokerageStreamSymbol, brokerageStreamMarketDataSymbol);
     }
 
+    private static IEnumerable<TestCaseData> SuppliedTickerTestCases
+    {
+        get
+        {
+            TestGlobals.Initialize();
+            // Created without mapping: GOOG stays the Class C ticker, though GOOGL's first ticker was GOOG too.
+            var unmappedGoog = new Symbol(SecurityIdentifier.GenerateEquity("GOOG", Market.USA, mapSymbol: false), "GOOG");
+            yield return new TestCaseData(unmappedGoog, "GOOG", "GOOG").SetName("UnmappedGoogEquity");
+            yield return new TestCaseData(Symbol.CreateOption(unmappedGoog, Market.USA, OptionStyle.American, OptionRight.Call, 280m, new DateTime(2027, 03, 19)),
+                "GOOG  270319C00280000", ".GOOG270319C280").SetName("UnmappedGoogOption");
+
+            // An adjusted option keeps its own root instead of the underlying's ticker.
+            var aapl = Symbol.Create("AAPL", SecurityType.Equity, Market.USA);
+            yield return new TestCaseData(Symbol.CreateOption(aapl, "AAPL1", Market.USA, OptionStyle.American, OptionRight.Call, 205m, new DateTime(2027, 03, 19)),
+                "AAPL1 270319C00205000", ".AAPL1270319C205").SetName("AdjustedAaplOption");
+        }
+    }
+
+    [Test, TestCaseSource(nameof(SuppliedTickerTestCases))]
+    public void ReturnsSuppliedTickerBrokerageSymbol(Symbol symbol, string expectedBrokerageSymbol, string expectedBrokerageStreamSymbol)
+    {
+        var (brokerageSymbol, brokerageStreamMarketDataSymbol) = _symbolMapper.GetBrokerageSymbols(symbol);
+
+        Assert.AreEqual(expectedBrokerageSymbol, brokerageSymbol);
+        Assert.AreEqual(expectedBrokerageStreamSymbol, brokerageStreamMarketDataSymbol);
+    }
+
+    [Test]
+    public void AdjustedAndStandardOptionsKeepDistinctBrokerageSymbols()
+    {
+        var aapl = Symbol.Create("AAPL", SecurityType.Equity, Market.USA);
+        var adjusted = Symbol.CreateOption(aapl, "AAPL1", Market.USA, OptionStyle.American, OptionRight.Put, 195m, new DateTime(2027, 03, 19));
+        var standard = Symbol.CreateOption(aapl, Market.USA, OptionStyle.American, OptionRight.Put, 195m, new DateTime(2027, 03, 19));
+
+        var adjustedSymbols = _symbolMapper.GetBrokerageSymbols(adjusted);
+        var standardSymbols = _symbolMapper.GetBrokerageSymbols(standard);
+
+        Assert.AreEqual(("AAPL1 270319P00195000", ".AAPL1270319P195"), adjustedSymbols);
+        Assert.AreEqual(("AAPL  270319P00195000", ".AAPL270319P195"), standardSymbols);
+        Assert.AreEqual(adjusted, _symbolMapper.GetLeanSymbol(adjustedSymbols.brokerageStreamMarketDataSymbol, SecurityType.Option));
+        Assert.AreEqual(standard, _symbolMapper.GetLeanSymbol(standardSymbols.brokerageStreamMarketDataSymbol, SecurityType.Option));
+    }
+
     [Test]
     public void MapsGoldFutureOptionToBrokerageSymbolsAndBack()
     {

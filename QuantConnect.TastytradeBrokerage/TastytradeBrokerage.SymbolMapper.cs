@@ -181,7 +181,7 @@ public class TastytradeBrokerageSymbolMapper
         {
             case SecurityType.Equity:
             case SecurityType.Index:
-                brokerageSymbol = ToBrokerageTickerFormat(SecurityIdentifier.Ticker(symbol, DateTime.UtcNow));
+                brokerageSymbol = ToBrokerageTickerFormat(GetCurrentTicker(symbol));
                 brokerageStreamMarketDataSymbol = brokerageSymbol;
                 break;
             case SecurityType.Option:
@@ -210,17 +210,28 @@ public class TastytradeBrokerageSymbolMapper
     }
 
     /// <summary>
+    /// Gets the ticker the symbol trades under today. A symbol created without mapping, whose identifier has the default date,
+    /// keeps the ticker it was given, since its identifier names no listing to map from.
+    /// </summary>
+    /// <param name="symbol">The Lean equity or index symbol.</param>
+    /// <returns>The current ticker.</returns>
+    private static string GetCurrentTicker(Symbol symbol)
+    {
+        return symbol.ID.Date == SecurityIdentifier.DefaultDate ? symbol.Value : SecurityIdentifier.Ticker(symbol, DateTime.UtcNow);
+    }
+
+    /// <summary>
     /// Generates the brokerage and streaming symbols for an option or index option.
     /// </summary>
     /// <param name="symbol">The Lean option symbol.</param>
     /// <returns>A tuple with the brokerage symbol and the streaming market data symbol.</returns>
     private static (string brokerageSymbol, string brokerageStreamMarketDataSymbol) GenerateOptionBrokerageSymbols(Symbol symbol)
     {
-        // An index option can trade under a root of its own (SPXW on SPX); an equity option trades under the underlying's current ticker,
-        // which the symbol's value may not carry yet after a ticker change.
-        var root = symbol.SecurityType == SecurityType.IndexOption
-            ? symbol.Canonical.Value.Replace("?", string.Empty)
-            : SecurityIdentifier.Ticker(symbol.Underlying, DateTime.UtcNow);
+        // An option with a root of its own (SPXW on SPX, an adjusted AAPL1 on AAPL) trades under that root; a standard equity option
+        // trades under the underlying's current ticker, which the symbol's value may not carry yet after a ticker change.
+        var root = symbol.SecurityType == SecurityType.Option && symbol.ID.Symbol == symbol.Underlying.ID.Symbol
+            ? GetCurrentTicker(symbol.Underlying)
+            : symbol.Canonical.Value.Replace("?", string.Empty);
         var underlying = ToOptionBrokerageTickerFormat(root);
         var expiryDate = symbol.ID.Date.ToStringInvariant(DateFormat.SixCharacter);
         var optionRight = symbol.ID.OptionRight.ToString()[0];

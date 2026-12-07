@@ -119,6 +119,9 @@ public partial class TastytradeBrokerage
             return null;
         }
 
+        // Resolved before the request is registered, so a mapping failure leaves nothing for later requests to wait on
+        var brokerageStreamSymbol = _symbolMapper.GetBrokerageSymbols(request.Symbol).brokerageStreamMarketDataSymbol;
+
         var context = default(CandleFeedContext);
         while (true)
         {
@@ -135,7 +138,7 @@ public partial class TastytradeBrokerage
             context.FinishResetEvent.WaitOne();
         }
 
-        SendCandleFeedRequest(request.Symbol, request.Resolution, request.StartTimeUtc, (s, r, t) => new CandleFeedSubscription(s, r, t));
+        SendCandleFeedRequest(brokerageStreamSymbol, request.Resolution, request.StartTimeUtc, (s, r, t) => new CandleFeedSubscription(s, r, t));
 
         try
         {
@@ -150,7 +153,7 @@ public partial class TastytradeBrokerage
         }
         finally
         {
-            SendCandleFeedRequest(request.Symbol, request.Resolution, request.StartTimeUtc, (s, r, t) => new CandleFeedUnsubscription(s, r, t));
+            SendCandleFeedRequest(brokerageStreamSymbol, request.Resolution, request.StartTimeUtc, (s, r, t) => new CandleFeedUnsubscription(s, r, t));
 
             lock (_historyLockStreams)
             {
@@ -204,8 +207,8 @@ public partial class TastytradeBrokerage
     /// The type of the candle feed message to send, which must inherit from <see cref="BaseFeedSubscription"/>.
     /// Typically <c>CandleFeedSubscription</c> or <c>CandleFeedUnsubscription</c>.
     /// </typeparam>
-    /// <param name="symbol">
-    /// The base LEAN <see cref="Symbol"/> to subscribe or unsubscribe (e.g., <c>AAPL</c>, <c>SPY</c>).
+    /// <param name="brokerageStreamSymbol">
+    /// The brokerage streaming symbol to subscribe or unsubscribe (e.g., <c>AAPL</c>, <c>SPY</c>).
     /// </param>
     /// <param name="resolution">
     /// The resolution of the candle data to request (e.g., <see cref="Resolution.Minute"/>, <see cref="Resolution.Hour"/>).
@@ -219,15 +222,13 @@ public partial class TastytradeBrokerage
     /// (e.g., <c>AAPL{=1d}</c>).
     /// </param>
     private void SendCandleFeedRequest<T>(
-        Symbol symbol,
+        string brokerageStreamSymbol,
         Resolution resolution,
         DateTime startDateTimeUtc,
         Func<string, Resolution, DateTime, T> createFeedMessage)
         where T : BaseFeedSubscription
     {
-        var brokerageSymbol = _symbolMapper.GetBrokerageSymbols(symbol).brokerageStreamMarketDataSymbol;
-
-        var feedMessage = createFeedMessage(brokerageSymbol, resolution, startDateTimeUtc);
+        var feedMessage = createFeedMessage(brokerageStreamSymbol, resolution, startDateTimeUtc);
 
         if (Log.DebuggingEnabled)
         {
