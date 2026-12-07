@@ -19,6 +19,7 @@ using System.Net.Http;
 using System.Threading;
 using QuantConnect.Logging;
 using System.Net.Http.Headers;
+using System.Text.RegularExpressions;
 using QuantConnect.Brokerages.Authentication;
 using QuantConnect.Brokerages.Tastytrade.Models;
 
@@ -180,7 +181,8 @@ public sealed class SessionTokenHandler : LeanTokenHandler<LeanTokenCredentials>
 
         var responseMessage = _httpClient.Send(requestMessage, cancellationToken);
 
-        responseMessage.EnsureSuccessStatusCode(requestMessage, jsonBody);
+        // the password and remember token are masked in the error message
+        responseMessage.EnsureSuccessStatusCode(requestMessage, Regex.Replace(jsonBody ?? string.Empty, @"""(password|remember-token)""\s*:\s*""(?:\\.|[^""\\])*""", @"""$1"":""***"""));
 
         return responseMessage;
     }
