@@ -180,7 +180,7 @@ public sealed class SessionTokenHandler : LeanTokenHandler<LeanTokenCredentials>
 
         var responseMessage = _httpClient.Send(requestMessage, cancellationToken);
 
-        responseMessage.EnsureSuccessStatusCode(requestMessage, jsonBody);
+        responseMessage.EnsureSuccessStatusCode(requestMessage, null); // the session body is left out of the error message
 
         return responseMessage;
     }
