@@ -1,5 +1,8 @@
 {
-	"description": "Tastytrade is a modern brokerage platform offering intuitive trading tools, real-time data, and support for equities, options, and futures.",
+	"name": "tastytrade",
+	"logo-url": "https://cdn.quantconnect.com/i/tu/tastytrade-logo.webp",
+	"min-deposit": "None",
+	"description": "tastytrade is an options-focused brokerage platform designed for active traders. Known for its intuitive interface and powerful tools, it offers low-cost trading with a strong emphasis on options, futures, and stocks.",
 	"platforms-features": [
 		{
 			"Platforms": [
@@ -8,19 +11,19 @@
 				"LEAN CLI"
 			],
 			"Download Data": [
-				0,
-				0,
-				0
+				1,
+				1,
+				1
 			],
 			"Backtesting": [
-				0,
-				0,
-				0
+				1,
+				1,
+				1
 			],
 			"Optimization": [
-				0,
-				0,
-				0
+				1,
+				1,
+				1
 			],
 			"Live Trading": [
 				1,
@@ -33,13 +36,14 @@
 		"Market",
 		"Limit",
 		"Stop Market",
-		"Stop Limit"
+		"Stop Limit",
+		"Combo Limit"
 	],
 	"assets": [
 		"Equity",
 		"Equity Options",
 		"Index Options",
-		"Future",
+		"Futures",
 		"Future Options"
 	],
 	"brokerage-url": "https://tastytrade.com/",
