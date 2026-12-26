@@ -47,9 +47,14 @@ public partial class TastytradeBrokerage
     private LevelOneServiceManager _levelOneServiceManager;
 
     /// <summary>
-    /// The sockets that reported a drop and have not reported themselves usable again yet.
+    /// The sockets and OAuth connection that reported a drop and have not reported themselves usable again yet.
     /// </summary>
     private readonly HashSet<object> _disconnectedWebSockets = new();
+
+    /// <summary>
+    /// Sentinel key tracking OAuth outages in <see cref="_disconnectedWebSockets"/>.
+    /// </summary>
+    private readonly object _oAuthConnectionKey = new();
 
     private const int ConnectionTimeout = 30000;
 
@@ -123,6 +128,34 @@ public partial class TastytradeBrokerage
                     break;
                 default:
                     throw new NotSupportedException($"{nameof(TastytradeBrokerage)}.{nameof(OnConnectionStatusChanged)}: Unsupported message type {messageType}.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Records an OAuth outage alongside any disconnected sockets before notifying Lean.
+    /// </summary>
+    /// <param name="exception">The exception that caused the authentication failure.</param>
+    protected override void OnAuthenticationFailed(Exception exception)
+    {
+        lock (_disconnectedWebSockets)
+        {
+            _disconnectedWebSockets.Add(_oAuthConnectionKey);
+            base.OnAuthenticationFailed(exception);
+        }
+    }
+
+    /// <summary>
+    /// Clears the OAuth outage and notifies Lean only once no WebSocket stream is still disconnected.
+    /// </summary>
+    protected override void OnAuthenticationSucceeded()
+    {
+        lock (_disconnectedWebSockets)
+        {
+            _disconnectedWebSockets.Remove(_oAuthConnectionKey);
+            if (_disconnectedWebSockets.Count == 0)
+            {
+                base.OnAuthenticationSucceeded();
             }
         }
     }
