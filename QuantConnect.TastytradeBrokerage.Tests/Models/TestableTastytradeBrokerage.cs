@@ -131,6 +131,23 @@ public class TestableTastytradeBrokerage : TastytradeBrokerage
     }
 
     /// <summary>
+    /// Reports an OAuth token refresh failure the way Lean's OAuth token handler does.
+    /// </summary>
+    /// <param name="exception">The exception that caused the authentication failure.</param>
+    public void ReportAuthenticationFailed(System.Exception exception)
+    {
+        OnAuthenticationFailed(exception);
+    }
+
+    /// <summary>
+    /// Reports an OAuth token refresh recovery the way Lean's OAuth token handler does.
+    /// </summary>
+    public void ReportAuthenticationSucceeded()
+    {
+        OnAuthenticationSucceeded();
+    }
+
+    /// <summary>
     /// Logs the connect and what the sockets did.
     /// </summary>
     public override void Connect()

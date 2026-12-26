@@ -13,6 +13,7 @@
  * limitations under the License.
 */
 
+using System;
 using System.Linq;
 using NUnit.Framework;
 using System.Collections.Generic;
@@ -61,6 +62,85 @@ public class TastytradeBrokerageConnectionStatusTests
 
         // Act
         brokerage.ReportConnectionStatus(new object(), BrokerageMessageType.Reconnect, "market data socket ready");
+
+        // Assert
+        Assert.That(reportedMessages, Is.Empty);
+    }
+
+    [Test]
+    public void OnAuthenticationSucceededWhileSocketIsDisconnectedDoesNotReportReconnectUntilSocketRecovers()
+    {
+        // Arrange
+        using var brokerage = TestableTastytradeBrokerage.CreateWithoutConnection();
+        var reportedMessages = new List<BrokerageMessageEvent>();
+        brokerage.Message += (_, message) => reportedMessages.Add(message);
+        var accountSocket = new object();
+
+        // Act
+        brokerage.ReportConnectionStatus(accountSocket, BrokerageMessageType.Disconnect, "Account down");
+        brokerage.ReportAuthenticationFailed(new Exception("Token unavailable"));
+        brokerage.ReportAuthenticationSucceeded();
+        var reportedWhileSocketIsDown = reportedMessages.Select(message => message.Type).ToList();
+        brokerage.ReportConnectionStatus(accountSocket, BrokerageMessageType.Reconnect, "Account ready");
+
+        // Assert
+        Assert.That(reportedWhileSocketIsDown, Is.EqualTo(new[] { BrokerageMessageType.Disconnect }));
+        Assert.That(reportedMessages.Select(message => message.Type), Is.EqualTo(new[] { BrokerageMessageType.Disconnect, BrokerageMessageType.Reconnect }));
+        Assert.That(reportedMessages[0].Message, Is.EqualTo("Account down"));
+        Assert.That(reportedMessages[1].Message, Is.EqualTo("Account ready"));
+    }
+
+    [Test]
+    public void OnConnectionStatusChangedWhileAuthenticationFailedDoesNotReportReconnectUntilAuthenticationRecovers()
+    {
+        // Arrange
+        using var brokerage = TestableTastytradeBrokerage.CreateWithoutConnection();
+        var reportedMessages = new List<BrokerageMessageEvent>();
+        brokerage.Message += (_, message) => reportedMessages.Add(message);
+        var accountSocket = new object();
+
+        // Act
+        brokerage.ReportAuthenticationFailed(new Exception("Token unavailable"));
+        brokerage.ReportConnectionStatus(accountSocket, BrokerageMessageType.Disconnect, "Account down");
+        brokerage.ReportConnectionStatus(accountSocket, BrokerageMessageType.Reconnect, "Account ready");
+        var reportedWhileAuthIsDown = reportedMessages.Select(message => message.Type).ToList();
+        brokerage.ReportAuthenticationSucceeded();
+
+        // Assert
+        Assert.That(reportedWhileAuthIsDown, Is.EqualTo(new[] { BrokerageMessageType.Disconnect }));
+        Assert.That(reportedMessages.Select(message => message.Type), Is.EqualTo(new[] { BrokerageMessageType.Disconnect, BrokerageMessageType.Reconnect }));
+        Assert.That(reportedMessages[0].Code, Is.EqualTo("OAuthenticationFailed"));
+        Assert.That(reportedMessages[1].Code, Is.EqualTo("OAuthenticationSucceeded"));
+    }
+
+    [Test]
+    public void OnAuthenticationSucceededAfterAuthenticationFailedWhenNoSocketsAreDisconnectedReportsReconnect()
+    {
+        // Arrange
+        using var brokerage = TestableTastytradeBrokerage.CreateWithoutConnection();
+        var reportedMessages = new List<BrokerageMessageEvent>();
+        brokerage.Message += (_, message) => reportedMessages.Add(message);
+
+        // Act
+        brokerage.ReportAuthenticationFailed(new Exception("Token unavailable"));
+        brokerage.ReportAuthenticationSucceeded();
+
+        // Assert
+        Assert.That(reportedMessages.Select(message => message.Type), Is.EqualTo(new[] { BrokerageMessageType.Disconnect, BrokerageMessageType.Reconnect }));
+        Assert.That(reportedMessages[0].Code, Is.EqualTo("OAuthenticationFailed"));
+        Assert.That(reportedMessages[1].Code, Is.EqualTo("OAuthenticationSucceeded"));
+    }
+
+    [Test]
+    public void OnAuthenticationSucceededWhenNothingIsDisconnectedReportsNothing()
+    {
+        // Arrange
+        using var brokerage = TestableTastytradeBrokerage.CreateWithoutConnection();
+        var reportedMessages = new List<BrokerageMessageEvent>();
+        brokerage.Message += (_, message) => reportedMessages.Add(message);
+
+        // Act
+        brokerage.ReportAuthenticationSucceeded();
 
         // Assert
         Assert.That(reportedMessages, Is.Empty);
